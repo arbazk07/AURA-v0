@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title description">
+  <title id="title">AURA system architecture</title>
+  <desc id="description">React and Cesium frontend communicates with a FastAPI backend over HTTP and WebSocket. A single-process simulation manager controls SUMO through TraCI. Pilot network geometry, demand, routing, and clearly separated previews are shown, with future camera, forecasting, persistence, and roadside-control integrations marked as not implemented.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#08111f"/>
+      <stop offset="1" stop-color="#0d1b2c"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto">
+      <path d="M0 0 L9 4 L0 8 Z" fill="#35d5b2"/>
+    </marker>
+    <marker id="arrow-muted" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto">
+      <path d="M0 0 L9 4 L0 8 Z" fill="#75869d"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #edf4ff; }
+      .title { font-size: 30px; font-weight: 700; letter-spacing: 1px; }
+      .subtitle { font-size: 13px; fill: #9eafc5; }
+      .node { fill: #101d2f; stroke: #2a405a; stroke-width: 1.5; }
+      .node-live { stroke: #21c7a8; }
+      .node-demo { stroke: #6677ad; stroke-dasharray: 6 5; }
+      .node-future { fill: #111a28; stroke: #59677a; stroke-dasharray: 6 5; }
+      .heading { font-size: 17px; font-weight: 700; }
+      .copy { font-size: 12px; fill: #b7c5d6; }
+      .micro { font-size: 10px; fill: #92a4bb; }
+      .eyebrow { font-size: 9px; font-weight: 700; letter-spacing: 1.2px; fill: #21c7a8; }
+      .label { font-size: 10px; font-weight: 700; fill: #8de0c9; }
+      .flow { fill: none; stroke: #35d5b2; stroke-width: 2; marker-end: url(#arrow); }
+      .return { fill: none; stroke: #75869d; stroke-width: 1.5; marker-end: url(#arrow-muted); }
+      .divider { stroke: #26364c; stroke-width: 1; }
+      .tag { fill: #18352f; stroke: #236d61; }
+      .tag-demo { fill: #222b46; stroke: #536aa7; }
+      .tag-future { fill: #252b34; stroke: #59677a; }
+    </style>
+  </defs>
+  <rect width="1200" height="720" fill="url(#background)"/>
+  <text x="54" y="58" class="eyebrow">AURA · URBAN RESPONSE</text>
+  <text x="54" y="96" class="title">System architecture</text>
+  <text x="54" y="122" class="subtitle">Verified simulation core · isolated preview adapters · one process owns SUMO state</text>
+
+  <rect x="52" y="166" width="268" height="344" rx="14" class="node node-live"/>
+  <text x="76" y="198" class="eyebrow">OPERATOR EXPERIENCE</text>
+  <text x="76" y="229" class="heading">AURA web application</text>
+  <text x="76" y="258" class="copy">React 19 · TypeScript · Vite</text>
+  <text x="76" y="281" class="copy">Cesium map + vector fallback</text>
+  <text x="76" y="304" class="copy">Eight operational areas</text>
+  <line x1="76" y1="324" x2="294" y2="324" class="divider"/>
+  <text x="76" y="351" class="eyebrow">REAL SIMULATION UI</text>
+  <text x="76" y="375" class="copy">Run controls · telemetry · signals</text>
+  <text x="76" y="398" class="copy">Incidents · routes · priority workflow</text>
+  <rect x="76" y="421" width="113" height="25" rx="12" class="tag"/>
+  <text x="90" y="438" class="label">LIVE SUMO</text>
+  <rect x="196" y="421" width="99" height="25" rx="12" class="tag-demo"/>
+  <text x="209" y="438" class="label">DEMO DATA</text>
+  <text x="76" y="478" class="micro">Browser UI · 2D/3D geography · no roadside command</text>
+
+  <rect x="412" y="166" width="318" height="344" rx="14" class="node node-live"/>
+  <text x="436" y="198" class="eyebrow">API AND ORCHESTRATION</text>
+  <text x="436" y="229" class="heading">FastAPI · Pydantic</text>
+  <text x="436" y="258" class="copy">REST contracts and validation</text>
+  <text x="436" y="281" class="copy">WebSocket simulation stream</text>
+  <text x="436" y="304" class="copy">One process-local SUMO manager</text>
+  <line x1="436" y1="324" x2="706" y2="324" class="divider"/>
+  <text x="436" y="351" class="eyebrow">CURRENT SERVICE BOUNDARY</text>
+  <text x="436" y="375" class="copy">Scenario lifecycle · monitoring</text>
+  <text x="436" y="398" class="copy">Adaptive signal · incident · routing</text>
+  <text x="436" y="421" class="copy">Ambulance workflow · comparisons</text>
+  <rect x="436" y="445" width="270" height="28" rx="7" class="tag"/>
+  <text x="451" y="464" class="label">HTTP + WS · SINGLE WORKER REQUIRED</text>
+
+  <rect x="827" y="166" width="319" height="344" rx="14" class="node node-live"/>
+  <text x="851" y="198" class="eyebrow">TRAFFIC SIMULATION</text>
+  <text x="851" y="229" class="heading">SUMO 1.18 · TraCI</text>
+  <text x="851" y="258" class="copy">Peshawar Morr pilot network</text>
+  <text x="851" y="281" class="copy">Generated low / medium / high demand</text>
+  <text x="851" y="304" class="copy">Vehicles · phases · queues · trip metrics</text>
+  <line x1="851" y1="324" x2="1122" y2="324" class="divider"/>
+  <text x="851" y="351" class="eyebrow">BOUNDED OPERATIONS</text>
+  <text x="851" y="375" class="copy">One supported signal: 210591146</text>
+  <text x="851" y="398" class="copy">Reversible simulated speed restriction</text>
+  <text x="851" y="421" class="copy">Connected pilot-graph route alternatives</text>
+  <rect x="851" y="445" width="270" height="28" rx="7" class="tag"/>
+  <text x="866" y="464" class="label">NO PHYSICAL SIGNAL CONNECTION</text>
+
+  <path d="M320 260 L402 260" class="flow"/>
+  <text x="330" y="246" class="label">HTTP actions</text>
+  <path d="M412 290 L330 290" class="return"/>
+  <text x="338" y="311" class="micro">REST responses</text>
+  <path d="M320 382 L402 382" class="flow"/>
+  <text x="328" y="368" class="label">WebSocket</text>
+  <path d="M827 266 L742 266" class="flow"/>
+  <text x="747" y="249" class="label">TraCI</text>
+  <path d="M730 302 L815 302" class="return"/>
+  <text x="746" y="324" class="micro">metrics / state</text>
+
+  <rect x="52" y="550" width="496" height="112" rx="12" class="node"/>
+  <text x="76" y="579" class="eyebrow">GEOGRAPHIC INPUTS</text>
+  <text x="76" y="606" class="heading">OSM-derived pilot assets</text>
+  <text x="76" y="632" class="copy">Checked-in network geometry · CRS metadata · reproducible demand generation</text>
+  <path d="M550 606 L688 510" class="return"/>
+  <text x="577" y="570" class="micro">network + routes</text>
+
+  <rect x="604" y="550" width="542" height="112" rx="12" class="node node-demo"/>
+  <text x="628" y="579" class="eyebrow">PREVIEW / FUTURE INTEGRATIONS</text>
+  <text x="628" y="606" class="heading">Explicitly separated from live operations</text>
+  <text x="628" y="632" class="copy">Demo charts · CV/CCTV · trained forecasts · persistence · citywide and field control</text>
+  <text x="628" y="649" class="micro">Not connected or claimed as implemented in the current prototype.</text>
+</svg>

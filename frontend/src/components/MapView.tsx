@@ -424,8 +424,10 @@ export function MapView({
     const container = containerRef.current
     if (!container) return
     let cancelled = false
+    let imageryFailed = false
     let viewer: Cesium.Viewer | null = null
     let clickHandler: Cesium.ScreenSpaceEventHandler | null = null
+    let removeImageryErrorListener: (() => void) | undefined
     const vehicleEntities = vehicleEntitiesRef.current
     const headingEntities = headingEntitiesRef.current
     const signalEntities = signalEntitiesRef.current
@@ -449,12 +451,24 @@ export function MapView({
           requestRenderMode: true,
           maximumRenderTimeChange: Number.POSITIVE_INFINITY,
         })
-        viewer.imageryLayers.addImageryProvider(
-          new Cesium.UrlTemplateImageryProvider({
-            url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-            credit: new Cesium.Credit('© OpenStreetMap contributors'),
-            maximumLevel: 19,
-          }),
+        const imageryProvider = new Cesium.UrlTemplateImageryProvider({
+          url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          credit: new Cesium.Credit('© OpenStreetMap contributors'),
+          maximumLevel: 19,
+        })
+        const imageryLayer =
+          viewer.imageryLayers.addImageryProvider(imageryProvider)
+        removeImageryErrorListener = imageryProvider.errorEvent.addEventListener(
+          (tileError) => {
+            if (cancelled || !viewer || imageryFailed) return
+            imageryFailed = true
+            tileError.retry = false
+            removeImageryErrorListener?.()
+            viewer.imageryLayers.remove(imageryLayer, false)
+            setMapError(
+              'OpenStreetMap imagery is unavailable; showing the pilot network in 2D.',
+            )
+          },
         )
         viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString('#edf2f1')
         viewer.scene.globe.enableLighting = true
@@ -507,6 +521,7 @@ export function MapView({
       if (clickHandler && !clickHandler.isDestroyed()) {
         clickHandler.destroy()
       }
+      removeImageryErrorListener?.()
       if (viewer) {
         if (networkSourceRef.current) {
           viewer.dataSources.remove(networkSourceRef.current, true)
@@ -534,6 +549,12 @@ export function MapView({
         }
         source = loadedSource
         await viewer.dataSources.add(loadedSource)
+        if (!active || viewer.isDestroyed()) {
+          if (!viewer.isDestroyed()) {
+            viewer.dataSources.remove(loadedSource, true)
+          }
+          return
+        }
         networkSourceRef.current = loadedSource
         setNetworkSourceReady(true)
 
@@ -643,6 +664,7 @@ export function MapView({
 
     return () => {
       active = false
+      if (viewer.isDestroyed()) return
       if (source && networkSourceRef.current === source) {
         viewer.dataSources.remove(source, true)
         networkSourceRef.current = null

@@ -152,7 +152,7 @@ def run_fixed_adaptive_comparison(
         "metrics": _metric_comparisons(fixed_time, adaptive),
         "methodology": (
             "Both runs used the same generated pilot network, the same saved "
-            "medium/selected-demand route file, the same SUMO random seed, the "
+            f"{demand_level} demand route file, the same SUMO random seed, the "
             "same step length and duration, and separate output directories. "
             "Only the adaptive run enabled the queue-based controller for signal "
             "210591146. Metrics are measured from SUMO tripinfo, summary, and "

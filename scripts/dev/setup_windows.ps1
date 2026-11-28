@@ -14,13 +14,23 @@ Write-Host "Using Node $NodeVersion"
 
 $PythonCommand = Get-Command py -ErrorAction SilentlyContinue
 if ($PythonCommand) {
-    & py -3 -c "import sys; assert sys.version_info >= (3, 11), 'Python 3.11+ required'; print('Using Python', sys.version.split()[0])"
-    if ($LASTEXITCODE -ne 0) { throw 'Python 3.11 or newer is required.' }
-    if (-not (Test-Path '.venv\Scripts\python.exe')) { & py -3 -m venv .venv }
+    $PythonVersion = $null
+    foreach ($Candidate in @('3.12', '3.11')) {
+        & py "-$Candidate" -c "import sys; assert sys.version_info >= (3, 11); print(sys.version.split()[0])" *> $null
+        if ($LASTEXITCODE -eq 0) {
+            $PythonVersion = $Candidate
+            break
+        }
+    }
+    if (-not $PythonVersion) {
+        throw 'Install Python 3.12 (recommended) or 3.11, then rerun setup.'
+    }
+    Write-Host "Using Python $PythonVersion"
+    if (-not (Test-Path '.venv\Scripts\python.exe')) { & py "-$PythonVersion" -m venv .venv }
 } else {
-    if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw 'Install Python 3.11 or newer.' }
-    & python -c "import sys; assert sys.version_info >= (3, 11), 'Python 3.11+ required'; print('Using Python', sys.version.split()[0])"
-    if ($LASTEXITCODE -ne 0) { throw 'Python 3.11 or newer is required.' }
+    if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw 'Install Python 3.11 or 3.12.' }
+    & python -c "import sys; assert sys.version_info[:2] in ((3, 11), (3, 12)), 'Python 3.11 or 3.12 required'; print('Using Python', sys.version.split()[0])"
+    if ($LASTEXITCODE -ne 0) { throw 'Install Python 3.12 (recommended) or 3.11.' }
     if (-not (Test-Path '.venv\Scripts\python.exe')) { & python -m venv .venv }
 }
 
@@ -47,6 +57,9 @@ Write-Host "Using SUMO_HOME=$SUMO_HOME"
 
 npm --prefix frontend ci
 if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
+if (-not $env:NODE_OPTIONS) {
+    $env:NODE_OPTIONS = '--max-old-space-size=8192'
+}
 & $VenvPython -m simulation.scenarios.islamabad_pilot.experiment --scenario all
 if ($LASTEXITCODE -ne 0) { throw 'Pilot demand generation failed.' }
 & $VenvPython -m pytest -c backend/pyproject.toml -q

@@ -15,14 +15,23 @@ export default defineConfig({
     react(),
     viteStaticCopy({
       targets: [
-        { src: 'node_modules/cesium/Build/Cesium/Workers', dest: 'cesium' },
-        { src: 'node_modules/cesium/Build/Cesium/Assets', dest: 'cesium' },
-        { src: 'node_modules/cesium/Build/Cesium/ThirdParty', dest: 'cesium' },
-        { src: 'node_modules/cesium/Build/Cesium/Widgets', dest: 'cesium' },
+        { src: 'node_modules/cesium/Build/Cesium/Workers/**/*', dest: 'cesium/Workers', rename: { stripBase: 5 } },
+        { src: 'node_modules/cesium/Build/Cesium/Assets/**/*', dest: 'cesium/Assets', rename: { stripBase: 5 } },
+        { src: 'node_modules/cesium/Build/Cesium/ThirdParty/**/*', dest: 'cesium/ThirdParty', rename: { stripBase: 5 } },
+        { src: 'node_modules/cesium/Build/Cesium/Widgets/**/*', dest: 'cesium/Widgets', rename: { stripBase: 5 } },
       ],
     }),
   ],
   server: {
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+        ws: true,
+      },
+    },
+  },
+  preview: {
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8000',

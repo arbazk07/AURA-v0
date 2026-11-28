@@ -4,16 +4,24 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-PYTHON_BIN="${PYTHON_BIN:-python3}"
+if [[ -z "${PYTHON_BIN:-}" ]]; then
+  for candidate in python3.12 python3.11; do
+    if command -v "$candidate" >/dev/null 2>&1; then
+      PYTHON_BIN="$candidate"
+      break
+    fi
+  done
+  PYTHON_BIN="${PYTHON_BIN:-python3}"
+fi
 if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
-  echo "Python was not found. Install Python 3.11 or newer and set PYTHON_BIN if needed." >&2
+  echo "Python was not found. Install Python 3.11 or 3.12 and set PYTHON_BIN if needed." >&2
   exit 1
 fi
 
 "$PYTHON_BIN" - <<'PY'
 import sys
-if sys.version_info < (3, 11):
-    raise SystemExit("AURA requires Python 3.11 or newer.")
+if sys.version_info[:2] not in ((3, 11), (3, 12)):
+    raise SystemExit("AURA currently supports Python 3.11 or 3.12.")
 print(f"Using Python {sys.version.split()[0]}")
 PY
 
@@ -56,6 +64,7 @@ fi
 sumo --version | head -n 1
 
 npm --prefix frontend ci
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=8192}"
 python -m simulation.scenarios.islamabad_pilot.experiment --scenario all
 python -m pytest -c backend/pyproject.toml -q
 npm --prefix frontend run lint

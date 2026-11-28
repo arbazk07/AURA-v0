@@ -2,7 +2,7 @@
 
 ## Supported local toolchain
 
-- Python 3.11+ (3.11 or 3.12 are the conservative choices for this repository).
+- Python 3.11 or 3.12 (tested; newer versions are not certified for this project).
 - Node.js 22.17.0+ and npm.
 - The project's Python extra installs Eclipse SUMO 1.18.0 and PyOsmium.
 - Internet access during installation; network access is also needed for external basemap imagery.
@@ -94,6 +94,7 @@ Set `SUMO_HOME` to that printed directory and ensure its `tools/traci/__init__.p
 - Use `npm --prefix frontend ci`, not `npm install`, to honor the lockfile.
 - If a dependency was deliberately changed, regenerate and review the lockfile with the intended Node/npm version.
 - Confirm Cesium static assets are copied by the Vite plugin during build.
+- On Windows, run `scripts/dev/setup_windows.ps1` to choose Python 3.12 or 3.11 and set a larger Node heap for the Cesium build. Avoid running multiple Vite servers/builds concurrently on memory-constrained machines.
 
 ### Map basemap is blank but vector roads work
 

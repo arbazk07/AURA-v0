@@ -6,22 +6,16 @@ AURA is an urban-traffic intelligence and traffic-management prototype focused o
 
 > **Important scope statement:** AURA currently operates on a selected simulation network with synthetic passenger-car demand. It is not connected to Islamabad traffic cameras, government traffic feeds, real roadside controllers, or a live city-wide traffic-control system. Any future UI-only feature preview must be visibly marked as **Demo / Simulated** until its real backend integration has been completed and verified.
 
-## Start here
+## Documentation
 
-- [Agent start instructions](AGENT_START_HERE.md)
-- [Current-state audit](docs/CURRENT_STATE_AUDIT.md)
-- [Complete implementation plan](docs/IMPLEMENTATION_PLAN.md)
-- [Coding-agent execution brief](docs/AGENT_EXECUTION_PROMPT.md)
-- [Demo-mode and truthful-UI policy](docs/DEMO_MODE_POLICY.md)
 - [Setup and troubleshooting](docs/SETUP_AND_TROUBLESHOOTING.md)
 - [Architecture](docs/architecture.md)
+- [System architecture diagram](docs/architecture/AURA_system_architecture.svg)
 - [SUMO setup](docs/simulation-setup.md)
 - [OSM-to-SUMO pipeline](docs/osm-to-sumo.md)
-
-The original project concept and hackathon rulebook are included in the repository root:
-
-- `AURA #U2014 AI Urban Response & Adaptation.pdf`
-- `CYE hackathon rulebook.pdf`
+- [Build verification](docs/BUILD_VERIFICATION.md)
+- [Pitch deck](docs/presentation/AURA_Hackathon_Pitch.pptx)
+- [Two-minute script, full walkthrough and demo checklist](docs/HACKATHON_PRESENTATION.md)
 
 ## Current product status
 
@@ -57,7 +51,7 @@ The original project concept and hackathon rulebook are included in the reposito
 - Full route planning from arbitrary addresses with live geocoding and automatic journey rerouting.
 - 3D building/terrain coverage for the full city.
 
-The complete product vision includes eight user-facing areas: City Dashboard, 3D City Explorer, Traveller Navigation, Traffic Control Room, Intersection Simulation, Scenario Comparison, Alerts & Incidents, and Analytics. The current frontend is a single operations dashboard with sections and panels, not eight complete independent screens. The implementation plan describes how to build the eight-screen product without misrepresenting mock previews as live services.
+The frontend provides eight navigable areas: City Overview, 3D City Explorer, Traveller Routes, Traffic Control, Intersection Lab, Scenario Studio, Alerts & Incidents, and Analytics. Live pilot functions use the FastAPI/SUMO backend; city-wide and future intelligence widgets use clearly labelled preview fixtures.
 
 ## Repository structure
 
@@ -74,7 +68,7 @@ AURA/
 ├── tests/                   API, schemas, intelligence and integration tests
 ├── simulation/tests/        Simulation tests
 ├── scripts/osm/tests/       OSM pipeline tests
-└── docs/                    Architecture, setup, audit and implementation plan
+└── docs/                    Architecture, setup, verification and presentation
 ```
 
 The archive does **not** contain the original `data/osm/extracts/` source extracts. The prebuilt pilot network under `data/generated/pilot_a/` is included, so the pilot demand experiment can be generated from that network without rebuilding the network from the original PBF input. Rebuilding the OSM-to-SUMO network from source requires obtaining the source extract separately and documenting its source/date/licence.
@@ -83,7 +77,7 @@ The archive does **not** contain the original `data/osm/extracts/` source extrac
 
 | Tool | Required version / configuration | Why |
 |---|---|---|
-| Python | 3.11 or newer; Python 3.11/3.12 are the conservative targets | Backend, simulation and experiment tooling |
+| Python | Python 3.11 or 3.12 (tested) | Backend, simulation and experiment tooling; the pinned Windows PyOsmium extra is not tested on newer Python versions |
 | Node.js | 22.17.0 or newer | The locked Cesium package declares Node `>=22.17.0`; Vite 8 itself requires `^20.19.0 || >=22.12.0` |
 | npm | npm bundled with a compatible Node release | Install exactly from `frontend/package-lock.json` |
 | SUMO | 1.18.0 through the declared `eclipse-sumo` extra | Binary, `randomTrips.py`, TraCI and SUMO tools |
@@ -113,7 +107,7 @@ chmod +x scripts/dev/setup_unix.sh
 ./scripts/dev/setup_unix.sh
 ```
 
-The scripts require Node.js 22.17+ and access to the package registries. SUMO is installed into the Python virtual environment from the pinned optional dependency. The setup script exports `SUMO_HOME` and adds the SUMO `bin` directory to `PATH` for the current setup process.
+The scripts require Python 3.11 or 3.12, Node.js 22.17+ and access to the package registries. SUMO is installed into the Python virtual environment from the pinned optional dependency. The setup script exports `SUMO_HOME`, adds the SUMO `bin` directory to `PATH`, and configures a Node heap suitable for the Cesium production build.
 
 If you prefer manual setup, see [docs/SETUP_AND_TROUBLESHOOTING.md](docs/SETUP_AND_TROUBLESHOOTING.md).
 
@@ -149,7 +143,7 @@ Verify the backend at <http://127.0.0.1:8000/api/health>.
 npm --prefix frontend run dev -- --host 127.0.0.1
 ```
 
-Open <http://127.0.0.1:5173>. Vite proxies `/api` HTTP requests and WebSocket traffic to the backend at `127.0.0.1:8000`.
+Open <http://127.0.0.1:5173>. Vite proxies `/api` HTTP requests and WebSocket traffic to the backend at `127.0.0.1:8000`. For the strongest demo, run the pilot demand preparation first; the map can fall back to its vector road renderer if WebGL or external map tiles are unavailable.
 
 ## Generate the Islamabad pilot demand
 
@@ -215,7 +209,7 @@ npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
 
-The acceptance target for the agent is a clean full test run and a clean frontend lint/build. Tests that require unavailable system tooling must be clearly reported as skipped with the reason; do not report a partial test run as a complete pass.
+Use these checks before publishing a change. If a test requires unavailable system tooling, report it as skipped with the reason; do not report a partial run as a complete pass.
 
 ## External libraries, data and attribution
 
@@ -228,7 +222,11 @@ The current source uses and should disclose at least the following:
 - **Routing/metrics:** the project's Python graph/routing and simulation code.
 - **Map data/imagery:** OpenStreetMap-derived pilot-network data and OpenStreetMap map imagery. Retain visible attribution and comply with the relevant data/tile usage terms.
 
-The current runtime does not call a live government traffic API, CCTV provider, Google Maps API, or external AI inference API. If the agent adds any external service, model, SDK, tile provider, video sample, or dataset, update this section and record source, licence/terms, token requirements, and whether data leaves the user's machine.
+The current runtime does not call a live government traffic API, CCTV provider, Google Maps API, or external AI inference API. If a future change introduces an external service, model, SDK, tile provider, video sample, or dataset, update this section and record its source, licence/terms, token requirements, and whether data leaves the user's machine.
+
+## Deployment status
+
+AURA is not currently deployed. The API owns SUMO state in a single process, so a deployment must use a SUMO-capable host with one backend worker and persistent access to generated scenario files. Do not treat the Vite development server or `vite preview` as a production deployment.
 
 ## Safety, provenance and demo presentation
 
@@ -240,6 +238,15 @@ The current runtime does not call a live government traffic API, CCTV provider, 
 - The ambulance workflow's reviewer-name field is not identity verification or real emergency-service authorization.
 - Preserve OpenStreetMap attribution wherever its data or imagery is displayed.
 
-## Hackathon submission reminder
+## Presentation and deployment
 
-The supplied CYE rulebook states that submission requires a public GitHub/GitLab repository with complete source and a clear README, a working live deployment link for web/cloud projects, a recorded demo video of no more than two minutes, and a pitch deck. The Grand Finale pitch is limited to five minutes followed by two minutes of Q&A. The rulebook also requires disclosure of external APIs and libraries and states that major feature development freezes after the submission deadline; only minor environment/configuration fixes are allowed before judging. Check the supplied rulebook PDF for any official updates from organizers.
+The [pitch deck](docs/presentation/AURA_Hackathon_Pitch.pptx) includes actual
+screenshots of the running interface and measured pilot-comparison output.
+The [presentation guide](docs/HACKATHON_PRESENTATION.md) contains a timed
+two-minute recording script, a five-minute walkthrough, the real-versus-preview
+inventory, and a demonstration checklist. A recorded demo video is not yet
+available.
+
+AURA has no hosted deployment. Use the local startup steps above for a
+demonstration; hosting requires a SUMO-capable environment and one backend
+worker because simulation state is process-local.

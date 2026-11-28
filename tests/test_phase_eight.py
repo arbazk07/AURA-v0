@@ -162,6 +162,7 @@ def test_fixed_adaptive_comparison_runs_paired_sumo_experiments(tmp_path) -> Non
     assert comparison.adaptive.simulation_duration_seconds == 1800
     assert comparison.fixed_time.scheduled_vehicles == comparison.adaptive.scheduled_vehicles
     assert comparison.conditions.adaptive_signal_ids == ("210591146",)
+    assert "same saved medium demand route file" in comparison.methodology
     assert len(comparison.metrics) == 6
     assert (tmp_path / "medium" / comparison.run_id / "comparison-results.json").is_file()
     assert manager.is_running is False

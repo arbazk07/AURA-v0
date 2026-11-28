@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   Activity, BarChart3, Bell, Building2, ChevronRight, CircleGauge,
-  CloudSun, Hospital, Layers3, Navigation, RotateCcw, Route,
+  CloudSun, Hospital, Navigation, RotateCcw,
   Settings2, ShieldCheck, Siren, TrafficCone, Users, Zap,
 } from 'lucide-react'
-import { getPilotNetwork, type FixedAdaptiveComparison, type PilotNetwork } from './api/simulation'
+import {
+  getPilotNetwork,
+  getRouteAlternatives,
+  type FixedAdaptiveComparison,
+  type PilotNetwork,
+  type PriorityRequestView,
+  type RouteAlternatives,
+} from './api/simulation'
 import { MapView } from './components/MapView'
 import { useSimulation } from './hooks/useSimulation'
 import './App.css'
@@ -43,8 +50,12 @@ function App() {
   const [selectedSignal, setSelectedSignal] = useState<string | null>(null)
   const [selectedRoute, setSelectedRoute] = useState(0)
   const [routePreference, setRoutePreference] = useState('Fastest')
+  const [routeAlternatives, setRouteAlternatives] = useState<RouteAlternatives | null>(null)
+  const [routeError, setRouteError] = useState<string | null>(null)
   const [incidentActive, setIncidentActive] = useState(false)
   const [ambulanceStatus, setAmbulanceStatus] = useState('Ready')
+  const [priorityRequest, setPriorityRequest] = useState<PriorityRequestView | null>(null)
+  const [ambulanceError, setAmbulanceError] = useState<string | null>(null)
   const [comparison, setComparison] = useState<FixedAdaptiveComparison | null>(null)
   const [comparisonLoading, setComparisonLoading] = useState(false)
   const [resetKey, setResetKey] = useState(0)
@@ -61,35 +72,136 @@ function App() {
   const trafficLights = update?.traffic_lights ?? []
   const vehicles = update?.vehicles ?? []
   const intelligence = update?.intelligence
+  const activeIncident = incidentActive || (intelligence?.active_incidents.length ?? 0) > 0
   const activeVehicles = metrics?.running_vehicle_count ?? 0
   const avgSpeed = metrics?.average_speed_mps ? (metrics.average_speed_mps * 3.6).toFixed(1) : '—'
 
   const rankedRoutes = useMemo(() => {
     if (routePreference === 'Least congested') return [...demoRoutes].sort((a, b) => ['Free flow', 'Moderate', 'Heavy'].indexOf(a.load) - ['Free flow', 'Moderate', 'Heavy'].indexOf(b.load))
-    if (routePreference === 'Avoid incidents') return incidentActive ? [demoRoutes[1], demoRoutes[0], demoRoutes[2]] : demoRoutes
+    if (routePreference === 'Avoid incidents') return activeIncident ? [demoRoutes[1], demoRoutes[0], demoRoutes[2]] : demoRoutes
     return demoRoutes
-  }, [routePreference, incidentActive])
+  }, [routePreference, activeIncident])
 
   const resetDemo = () => {
-    setSelectedRoute(0); setRoutePreference('Fastest'); setIncidentActive(false); setAmbulanceStatus('Ready'); setComparison(null); setResetKey(v => v + 1)
+    setSelectedRoute(0); setRoutePreference('Fastest'); setRouteAlternatives(null); setRouteError(null); setIncidentActive(false); setAmbulanceStatus('Ready'); setPriorityRequest(null); setAmbulanceError(null); setComparison(null); setResetKey(v => v + 1)
   }
 
   const activateIncident = async () => {
-    setIncidentActive(true)
     if (live && network) {
       const edge = network.features.find(feature => feature.properties.kind === 'road')
       if (edge?.properties.kind === 'road') await simulation.activateRoadIncident(edge.properties.edge_id)
+    } else {
+      setIncidentActive(true)
     }
   }
   const clearIncident = async () => {
-    setIncidentActive(false)
-    if (live && intelligence?.active_incidents[0]) await simulation.clearRoadIncident(intelligence.active_incidents[0].edge_id)
+    if (live && intelligence?.active_incidents[0]) {
+      await simulation.clearRoadIncident(intelligence.active_incidents[0].edge_id)
+    } else {
+      setIncidentActive(false)
+    }
   }
 
   const runComparison = async () => {
     setComparisonLoading(true)
     try { setComparison(await simulation.runComparison(demand)) }
+    catch { /* The simulation hook exposes the request error in the shared status toast. */ }
     finally { setComparisonLoading(false) }
+  }
+
+  const calculatePilotRoute = async () => {
+    setRouteError(null)
+    const route = intelligence?.priority_route_options[0]
+    if (!live) {
+      setRouteError('Start a pilot simulation to request a SUMO route.')
+      return
+    }
+    if (!route) {
+      setRouteError('No verified pilot route is available from the current SUMO telemetry.')
+      return
+    }
+    try {
+      setRouteAlternatives(await getRouteAlternatives(route.from_edge, route.to_edge))
+    } catch (error) {
+      setRouteError(error instanceof Error ? error.message : 'Could not calculate a SUMO route.')
+    }
+  }
+
+  const submitAmbulanceRequest = async () => {
+    setAmbulanceError(null)
+    const option = intelligence?.priority_route_options[0]
+    if (!live) {
+      setPriorityRequest(null)
+      setAmbulanceStatus('Demo request submitted · simulated only')
+      return
+    }
+    if (!option) {
+      setAmbulanceError('No supported pilot priority route is available yet.')
+      return
+    }
+    try {
+      const request = await simulation.createPriorityRequest(
+        'ambulance-demo',
+        option.from_edge,
+        option.to_edge,
+      )
+      setPriorityRequest(request)
+      setAmbulanceStatus(request.workflow_status)
+    } catch (error) {
+      setAmbulanceError(error instanceof Error ? error.message : 'Could not submit the simulated ambulance request.')
+    }
+  }
+
+  const authorizeAmbulanceRequest = async () => {
+    if (!priorityRequest) {
+      setAmbulanceStatus('Demo request approved · simulated only')
+      return
+    }
+    try {
+      const request = await simulation.authorizePriorityRequest(
+        priorityRequest.request.request_id,
+        'demo-reviewer',
+      )
+      setPriorityRequest(request)
+      setAmbulanceStatus(request.workflow_status)
+      setAmbulanceError(null)
+    } catch (error) {
+      setAmbulanceError(error instanceof Error ? error.message : 'Could not authorize the simulated request.')
+    }
+  }
+
+  const activateAmbulanceRequest = async () => {
+    if (!priorityRequest) {
+      setAmbulanceStatus('Demo priority active · simulated only')
+      return
+    }
+    try {
+      const request = await simulation.activatePriorityRequest(
+        priorityRequest.request.request_id,
+      )
+      setPriorityRequest(request)
+      setAmbulanceStatus(request.workflow_status)
+      setAmbulanceError(null)
+    } catch (error) {
+      setAmbulanceError(error instanceof Error ? error.message : 'Could not activate simulated priority.')
+    }
+  }
+
+  const cancelAmbulanceRequest = async () => {
+    if (!priorityRequest) {
+      setAmbulanceStatus('Demo priority cancelled')
+      return
+    }
+    try {
+      const request = await simulation.cancelPriorityRequest(
+        priorityRequest.request.request_id,
+      )
+      setPriorityRequest(request)
+      setAmbulanceStatus(request.workflow_status)
+      setAmbulanceError(null)
+    } catch (error) {
+      setAmbulanceError(error instanceof Error ? error.message : 'Could not cancel simulated priority.')
+    }
   }
 
   const overview = (
@@ -97,16 +209,16 @@ function App() {
       <section className="panel map-panel">
         <div className="panel-header">
           <div><span className="eyebrow">Digital twin</span><h2>Peshawar Morr corridor</h2></div>
-          <SourceBadge type="LIVE SUMO" />
+          <SourceBadge type={live ? 'LIVE SUMO' : 'SYNTHETIC SIMULATION'} />
         </div>
         <MapView network={network} networkLoading={!network && !networkError} networkError={networkError} vehicles={vehicles} trafficLights={trafficLights} selectedVehicleId={null} selectedSignalId={selectedSignal} intelligence={intelligence ?? null} routeRecommendations={[]} onSelectVehicle={() => undefined} onSelectSignal={setSelectedSignal} />
-        <div className="map-legend"><span><i className="legend-dot green" />Free flow</span><span><i className="legend-dot yellow" />Moderate</span><span><i className="legend-dot red" />Congested</span></div>
+        <div className="traffic-legend"><span><i className="legend-dot green" />Free flow</span><span><i className="legend-dot yellow" />Moderate</span><span><i className="legend-dot red" />Congested</span></div>
       </section>
       <aside className="overview-side">
         <div className="kpi-grid">
           <article className="kpi"><span>Active vehicles</span><strong>{live ? activeVehicles : '—'}</strong><small>{live ? 'SUMO telemetry' : 'Start a run'}</small></article>
           <article className="kpi"><span>Average speed</span><strong>{live ? avgSpeed : '—'} <em>{live ? 'km/h' : ''}</em></strong><small>{live ? 'Current snapshot' : 'Awaiting simulation'}</small></article>
-          <article className="kpi"><span>Incidents</span><strong>{incidentActive ? '1' : '0'}</strong><small>Simulation / preview</small></article>
+          <article className="kpi"><span>Incidents</span><strong>{activeIncident ? '1' : '0'}</strong><small>Simulation / preview</small></article>
           <article className="kpi"><span>Signal mode</span><strong>{intelligence?.control_mode === 'adaptive' ? 'Adaptive' : 'Fixed'}</strong><small>1 supported signal</small></article>
         </div>
         <section className="panel feed-panel">
@@ -123,7 +235,7 @@ function App() {
   const explorer = (
     <div className="single-layout">
       <section className="panel explorer-panel">
-        <div className="panel-header"><div><span className="eyebrow">Geographic viewer</span><h2>Islamabad pilot digital twin</h2></div><div className="header-actions"><SourceBadge type="LIVE SUMO"/><button className="icon-button" aria-label="Map layers"><Layers3 size={17}/></button></div></div>
+        <div className="panel-header"><div><span className="eyebrow">Geographic viewer</span><h2>Islamabad pilot digital twin</h2></div><div className="header-actions"><SourceBadge type={live ? 'LIVE SUMO' : 'SYNTHETIC SIMULATION'}/></div></div>
         <div className="explorer-layout"><div className="map-wrap"><MapView network={network} networkLoading={!network && !networkError} networkError={networkError} vehicles={vehicles} trafficLights={trafficLights} selectedVehicleId={null} selectedSignalId={selectedSignal} intelligence={intelligence ?? null} routeRecommendations={[]} onSelectVehicle={() => undefined} onSelectSignal={setSelectedSignal}/></div>
           <aside className="inspector"><span className="eyebrow">Selected asset</span><h3>{selectedSignal ? `Signal ${selectedSignal}` : 'Peshawar Morr'}</h3><div className="status-line"><span className="status-dot"/></div>{selectedSignal ? <><p>SUMO traffic-light node</p><dl><dt>Mode</dt><dd>{intelligence?.control_mode ?? 'Fixed time'}</dd><dt>Coverage</dt><dd>1 supported node</dd></dl></> : <p>Select a traffic-light marker to inspect the supported adaptive signal.</p>}<SourceBadge type={selectedSignal ? 'LIVE SUMO' : 'SYNTHETIC SIMULATION'}/></aside>
         </div>
@@ -136,10 +248,11 @@ function App() {
       <section className="panel route-search"><div className="panel-header"><div><span className="eyebrow">Journey intelligence</span><h2>Plan a route</h2></div><SourceBadge type="DEMO DATA"/></div>
         <label>Origin<input defaultValue="Peshawar Morr"/></label><label>Destination<input defaultValue="Kashmir Highway"/></label>
         <label>Preference<select value={routePreference} onChange={e => setRoutePreference(e.target.value)}><option>Fastest</option><option>Least congested</option><option>Avoid incidents</option></select></label>
-        {incidentActive && <div className="warning-banner"><Siren size={16}/> Incident affects the primary corridor. A reroute preview is available.</div>}
+        {activeIncident && <div className="warning-banner"><Siren size={16}/> Incident affects the primary corridor. A reroute preview is available.</div>}
       </section>
-      <section className="panel route-results"><div className="panel-header"><div><span className="eyebrow">Route alternatives</span><h3>3 deterministic previews</h3></div><Route size={18}/></div>
-        {rankedRoutes.map((route, index) => <button className={`route-card ${selectedRoute === index ? 'selected' : ''}`} key={route.name} onClick={() => setSelectedRoute(index)}><span className="route-line" style={{background: route.color}}/><div><strong>{route.name}</strong><small>{route.distance} · {route.load}</small></div><b>{route.time}</b><ChevronRight size={16}/></button>)}
+      <section className="panel route-results"><div className="panel-header"><div><span className="eyebrow">Route alternatives</span><h3>{routeAlternatives ? 'SUMO pilot routes' : '3 deterministic previews'}</h3></div><button className="secondary" onClick={() => void calculatePilotRoute()} disabled={!live}>Calculate SUMO route</button></div>
+        {routeAlternatives ? routeAlternatives.routes.map((route, index) => <button className={`route-card ${selectedRoute === index ? 'selected' : ''}`} key={route.route_id} onClick={() => setSelectedRoute(index)}><span className="route-line" style={{background: index === 0 ? '#21c7a8' : '#5a9cff'}}/><div><strong>{route.route_id}</strong><small>{(route.distance_m / 1000).toFixed(1)} km · {route.edge_ids.length} edges</small></div><b>{Math.round(route.estimated_travel_time_s / 60)} min</b><ChevronRight size={16}/></button>) : rankedRoutes.map((route, index) => <button className={`route-card ${selectedRoute === index ? 'selected' : ''}`} key={route.name} onClick={() => setSelectedRoute(index)}><span className="route-line" style={{background: route.color}}/><div><strong>{route.name}</strong><small>{route.distance} · {route.load}</small></div><b>{route.time}</b><ChevronRight size={16}/></button>)}
+        {routeError && <p className="route-error" role="alert">{routeError}</p>}
         <div className="route-map"><div className="route-path primary"/><div className="route-path secondary"/><span className="pin pin-a">A</span><span className="pin pin-b">B</span></div>
       </section>
     </div>
@@ -147,7 +260,7 @@ function App() {
 
   const control = (
     <div className="control-layout">
-      <section className="panel"><div className="panel-header"><div><span className="eyebrow">Pilot corridor</span><h2>Traffic control room</h2></div><SourceBadge type="LIVE SUMO"/></div>
+      <section className="panel"><div className="panel-header"><div><span className="eyebrow">Pilot corridor</span><h2>Traffic control room</h2></div><SourceBadge type={live ? 'LIVE SUMO' : 'SYNTHETIC SIMULATION'}/></div>
         <div className="signal-grid">{trafficLights.length ? trafficLights.map(signal => <button className={`signal-card ${selectedSignal === signal.traffic_light_id ? 'selected' : ''}`} key={signal.traffic_light_id} onClick={() => setSelectedSignal(signal.traffic_light_id)}><div className="signal-lights"><i/><i/><i/></div><div><strong>{signal.traffic_light_id}</strong><small>Phase {signal.phase_index + 1} · {signal.phase_remaining_s.toFixed(0)}s</small></div><span className={intelligence?.supported_signal_ids.includes(signal.traffic_light_id) ? 'supported' : 'preview'}>{intelligence?.supported_signal_ids.includes(signal.traffic_light_id) ? 'CONTROLLED' : 'PREVIEW'}</span></button>) : [0,1,2].map(i => <div className="signal-card" key={i}><div className="signal-lights"><i/><i/><i/></div><div><strong>Signal {i + 1}</strong><small>Start SUMO for live state</small></div><span className="preview">PREVIEW</span></div>)}</div>
       </section>
       <aside className="panel recommendation"><div className="panel-header"><div><span className="eyebrow">Recommended action</span><h3>Operator guidance</h3></div><ShieldCheck size={18}/></div><h4>{intelligence?.last_signal_decision?.reason ?? 'Awaiting simulation telemetry'}</h4><p>Actions are confined to the SUMO network. No physical roadside controller is connected.</p><button className="primary" onClick={() => void simulation.setControlMode(intelligence?.control_mode === 'adaptive' ? 'fixed_time' : 'adaptive')} disabled={!live || simulation.intelligencePending}>{intelligence?.control_mode === 'adaptive' ? 'Switch to fixed time' : 'Enable adaptive mode'}</button></aside>
@@ -156,7 +269,7 @@ function App() {
 
   const intersection = (
     <div className="intersection-layout">
-      <section className="panel junction-panel"><div className="panel-header"><div><span className="eyebrow">Intersection simulation</span><h2>Peshawar Morr · 210591146</h2></div><SourceBadge type="LIVE SUMO"/></div>
+      <section className="panel junction-panel"><div className="panel-header"><div><span className="eyebrow">Intersection simulation</span><h2>Peshawar Morr · 210591146</h2></div><SourceBadge type={live ? 'LIVE SUMO' : 'SYNTHETIC SIMULATION'}/></div>
         <div className="junction"><span className="road road-h"/><span className="road road-v"/>{[0,1,2,3].map(i => <span key={i} className={`vehicle vehicle-${i}`}/>)}</div>
         <div className="junction-stats"><div><span>Phase</span><strong>{trafficLights[0] ? trafficLights[0].phase_index + 1 : '—'}</strong></div><div><span>Vehicles</span><strong>{live ? activeVehicles : '—'}</strong></div><div><span>Queue</span><strong>{metrics?.signal_approach_queued_vehicles ?? '—'}</strong></div></div>
       </section>
@@ -165,9 +278,10 @@ function App() {
         <div className="button-row"><button className="primary" disabled={live || simulation.pendingAction !== null} onClick={() => void simulation.start(demand)}>Start simulation</button><button disabled={!live} onClick={() => void simulation.stop()}>Stop</button></div>
         <div className="control-separator"/>
         <div className="mode-toggle"><button className={intelligence?.control_mode !== 'adaptive' ? 'active' : ''} onClick={() => void simulation.setControlMode('fixed_time')} disabled={!live}>Fixed</button><button className={intelligence?.control_mode === 'adaptive' ? 'active' : ''} onClick={() => void simulation.setControlMode('adaptive')} disabled={!live}>Adaptive</button></div>
-        <button className={incidentActive ? 'danger-button' : 'secondary'} onClick={() => void (incidentActive ? clearIncident() : activateIncident())}>{incidentActive ? 'Clear obstruction' : 'Activate obstruction'}</button>
-        <div className="ambulance-card"><Hospital size={20}/><div><strong>Ambulance priority</strong><small>{ambulanceStatus}</small></div></div>
-        <div className="workflow-buttons"><button onClick={() => setAmbulanceStatus('Request submitted · Pending')}>Request</button><button onClick={() => setAmbulanceStatus('Approved · Not activated')} disabled={ambulanceStatus === 'Ready'}>Authorize</button><button onClick={() => setAmbulanceStatus('Priority active')} disabled={!ambulanceStatus.includes('Approved')}>Activate</button><button onClick={() => setAmbulanceStatus('Released')}>Cancel</button></div>
+        <button className={activeIncident ? 'danger-button' : 'secondary'} onClick={() => void (activeIncident ? clearIncident() : activateIncident())}>{activeIncident ? 'Clear obstruction' : 'Activate obstruction'}</button>
+        <div className="ambulance-card"><Hospital size={20}/><div><strong>Ambulance priority</strong><small>{ambulanceStatus}</small></div><SourceBadge type={priorityRequest ? 'SYNTHETIC SIMULATION' : 'DEMO DATA'}/></div>
+        {ambulanceError && <p className="route-error" role="alert">{ambulanceError}</p>}
+        <div className="workflow-buttons"><button onClick={() => void submitAmbulanceRequest()}>Request</button><button onClick={() => void authorizeAmbulanceRequest()} disabled={ambulanceStatus === 'Ready' || ambulanceStatus.includes('active')}>Authorize</button><button onClick={() => void activateAmbulanceRequest()} disabled={!ambulanceStatus.includes('approved') && !ambulanceStatus.includes('Approved')}>Activate</button><button onClick={() => void cancelAmbulanceRequest()} disabled={ambulanceStatus === 'Ready'}>Cancel</button></div>
       </aside>
     </div>
   )
@@ -183,9 +297,9 @@ function App() {
   const alerts = (
     <div className="alerts-layout">
       <section className="panel"><div className="panel-header"><div><span className="eyebrow">Operational queue</span><h2>Alerts & incidents</h2></div><button className="primary" onClick={() => void activateIncident()}>Create simulated incident</button></div>
-        <div className="incident-list">{incidentActive ? <button className="incident-row active"><span className="severity high">HIGH</span><div><strong>Obstruction · Peshawar Morr</strong><small>1 m/s reversible speed restriction · Edge-based simulation</small></div><b>Active</b></button> : <div className="empty-state">No active simulated incident.</div>}</div>
+        <div className="incident-list">{activeIncident ? <button className="incident-row active"><span className="severity high">HIGH</span><div><strong>Obstruction · Peshawar Morr</strong><small>1 m/s reversible speed restriction · Edge-based simulation</small></div><b>Active</b></button> : <div className="empty-state">No active simulated incident.</div>}</div>
       </section>
-      <aside className="panel incident-detail"><div className="panel-header"><div><span className="eyebrow">Incident detail</span><h3>{incidentActive ? 'Synthetic obstruction' : 'No incident selected'}</h3></div><SourceBadge type="SYNTHETIC SIMULATION"/></div>{incidentActive ? <><p>Demonstrates how a simulated obstruction propagates through route and intersection views.</p><button className="secondary" onClick={() => void clearIncident()}>Clear obstruction</button></> : <p>Select or create an incident to inspect its simulated impact.</p>}</aside>
+      <aside className="panel incident-detail">      <div className="panel-header"><div><span className="eyebrow">Incident detail</span><h3>{activeIncident ? 'Synthetic obstruction' : 'No incident selected'}</h3></div><SourceBadge type={live ? 'LIVE SUMO' : 'SYNTHETIC SIMULATION'}/></div>{activeIncident ? <><p>Demonstrates how a simulated obstruction propagates through route and intersection views.</p><button className="secondary" onClick={() => void clearIncident()}>Clear obstruction</button></> : <p>Select or create an incident to inspect its simulated impact.</p>}</aside>
     </div>
   )
 
@@ -213,7 +327,7 @@ function App() {
           <div><span className="context">Islamabad · Peshawar Morr</span><h1>{screens.find(item => item.id === screen)?.label}</h1></div>
           <div className="top-actions"><select aria-label="Data mode" value={mode} onChange={e => setMode(e.target.value as AppMode)}><option>Hybrid</option><option>Live simulation</option><option>Demo mode</option></select><button className="reset-button" onClick={resetDemo}><RotateCcw size={15}/>Reset demo</button><div className="operator">OP</div></div>
         </header>
-        <div className="mode-strip"><span className="mode-label">{mode}</span><span>{live ? 'SUMO run active' : 'Backend ready'}</span><span className="prototype">Prototype · no roadside control</span></div>
+        <div className="mode-strip"><span className="mode-label">{mode}</span><span>{live ? 'SUMO run active' : simulation.serviceState === 'ready' ? 'Backend connected · simulation stopped' : 'Backend unavailable'}</span><span className="prototype">Prototype · no roadside control</span></div>
         <div className="content">{content[screen]}{simulation.error && <div className="error-toast">{simulation.error}</div>}</div>
       </main>
     </div>

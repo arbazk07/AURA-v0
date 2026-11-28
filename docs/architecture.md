@@ -1,20 +1,23 @@
 # AURA architecture
 
+![AURA system architecture](architecture/AURA_system_architecture.svg)
+
 ## Current scope
 
-AURA is organized as a set of independently testable components. Phases 1 and
-2 establish the Pydantic contracts, FastAPI health and simulation endpoints,
-SUMO/TraCI lifecycle management, simulation telemetry, and coordinate
-conversion. Phase 3 adds an offline OSM preprocessing pipeline and generates
-a full Islamabad candidate network and a separate Peshawar Morr pilot network.
-Phase 4 adds reproducible synthetic demand, Phase 5 exposes the existing
-synthetic scenario and Islamabad pilot through the same simulation manager,
-Phase 6 connects a Cesium frontend to live pilot telemetry, and Phase 7 adds
-bounded simulation-only signal timing, congestion classification, reversible
-speed obstructions, and passenger route recommendations. The pilot and demand
-files are local, ignored build artifacts. There is no database connection,
-camera pipeline, emergency/VIP priority, or fixed-versus-adaptive experiment
-comparison.
+AURA is a local-first traffic-operations prototype for a selected Peshawar Morr
+corridor in Islamabad. Its React/TypeScript frontend uses a FastAPI backend,
+which owns a single-process SUMO/TraCI simulation manager. The verified runtime
+includes simulation lifecycle and WebSocket telemetry, congestion
+classification, one bounded adaptive signal (`210591146`), reversible
+simulation-only road speed restrictions, connected pilot-graph route
+recommendations, an ambulance-priority workflow, and fixed-versus-adaptive
+experiments. The checked-in pilot network is reusable from a fresh clone;
+low/medium/high demand and comparison outputs are generated locally.
+
+The application has no camera ingestion or CV model, trained prediction
+service, database persistence, verified operator authentication, physical
+signal connection, or citywide coordination. Deterministic UI fixtures are
+labelled as demo data and kept distinct from SUMO measurements.
 
 ## Geographic scope and expansion roadmap
 
@@ -35,12 +38,11 @@ Geographic coverage and traffic simulation are separate layers. The planned
 3D digital twin should support map coverage across the full intended urban
 scope as verified geographic data becomes available. Detailed SUMO simulation
 will expand progressively; visualizing a road in the map is not evidence that
-the road is represented in a SUMO network. A Peshawar Morr pilot network has
-been generated locally from the supplied OSM extract. The separate Phase 4
-synthetic-demand experiment is now selectable through the API. Neither the
-pilot nor its demand experiment covers all Islamabad. The only checked-in
-network is still the synthetic, local-coordinate smoke-test grid, and it must
-remain clearly labelled as synthetic.
+the road is represented in a SUMO network. The Peshawar Morr pilot network is
+included under `data/generated/pilot_a/`; the separate synthetic-demand
+experiment is generated locally and selectable through the API. Neither the
+pilot nor its demand experiment covers all Islamabad. The synthetic,
+local-coordinate smoke-test grid remains separately labelled as synthetic.
 
 The planned SUMO expansion is:
 
@@ -60,8 +62,9 @@ The planned SUMO expansion is:
    corridors.
 5. **Stage 5 — Citywide network integration:** connect the previously
    developed areas. Extending route recommendations, congestion analysis,
-   adaptive signal simulation, and incident handling beyond the pilot, plus
-   emergency/VIP priority scenarios, remain future capabilities.
+   adaptive signal simulation, and incident handling beyond the pilot remains
+   future work. The ambulance-priority workflow is simulation-only; VIP
+   coordination is not implemented.
 
 The provisional Stage 1 pilot boundary is west 73.036, south 33.675, east
 73.058, north 33.695 (WGS84). The full candidate in
@@ -84,17 +87,17 @@ network.
 
 ## Components and ownership
 
-| Component | Owns | Planned interfaces |
+| Component | Current responsibility | Status |
 | --- | --- | --- |
-| `frontend/` | Pilot map, simulation controls, live telemetry, traffic-intelligence controls, and map overlays | HTTP API and WebSocket client |
-| `backend/` | API boundary, validation, single-manager orchestration, and event distribution | REST endpoints and WebSocket stream |
-| `simulation/` | SUMO lifecycle, TraCI adapter, telemetry, bounded adaptive signal timing, congestion, incidents, and coordinate conversion | Backend simulation service; telemetry and interventions are simulation-sourced |
-| `routing/` | Passenger-access-aware SUMO graph routes using measured speed costs where available | Route recommendation service; calculated routes are not driven by vehicles |
-| `ai/` | Prediction and signal-policy decisions | Consumes time-series/traffic observations and returns typed predictions or proposals |
-| `computer_vision/` | Camera-frame ingestion, YOLO detection, and object tracking | Produces observations with camera, model, and confidence provenance |
-| `scripts/osm/` | Configurable OSM filtering, access policy, SUMO type map, and network validation | Produces passenger and bus-only OSM extracts, SUMO network, config, and report |
-| `data/` | Geographic inputs, network assets, and scenario data | Versioned inputs with source, licensing, and coordinate metadata |
-| `tests/` | Contract, component, and integration verification | Tests shared schemas and component boundaries |
+| `frontend/` | Eight-area map, operations, route and analytics UI; HTTP and WebSocket client | Implemented; demo fixtures are labelled |
+| `backend/` | API validation, simulation-manager orchestration and WebSocket distribution | Implemented; one worker owns simulation state |
+| `simulation/` | SUMO lifecycle, telemetry, adaptive signal, incidents, priority workflow and comparison | Implemented for the pilot; one supported signal |
+| `routing/` | Passenger-access-aware SUMO graph routes using observed speed costs where available | Implemented; recommendations do not reroute active trips |
+| `ai/` | Future model/policy integration boundary | Not connected to a trained or validated model |
+| `computer_vision/` | Future camera/CV integration boundary | No live camera or YOLO pipeline is connected |
+| `scripts/osm/` | OSM filtering, SUMO conversion and network validation | Offline pipeline; a separately sourced OSM input is required to rebuild networks |
+| `data/` | Pilot network assets, provenance and scenario inputs | Pilot network checked in; generated demand outputs are local |
+| `tests/` | Contract, component and integration verification | Automated backend and simulation suites |
 
 Components communicate through backend-owned contracts rather than importing
 each other's implementation details. The backend is the boundary for API
@@ -237,9 +240,9 @@ or mix projection zones.
 
 The SUMO integration and synthetic network are implemented and covered by
 offline tests. The OSM pipeline has generated a full candidate and a separate
-pilot from the supplied extract; their filtered PBFs, SUMO networks,
-configurations, and reports are under ignored `data/generated/` and are not
-checked-in assets. The pilot uses provisional bounds
+pilot from the supplied extract; the pilot SUMO network and validation report
+are checked in under `data/generated/pilot_a/`. Temporary rebuild outputs
+remain ignored. The pilot uses provisional bounds
 73.036,33.675,73.058,33.695; it has 2,066 edges, 897 junctions, nine signal
 nodes (one outside the requested rectangle), and eight weakly connected
 components. Its validation confirms passenger access, 124 one-way ways, three
@@ -247,14 +250,16 @@ routed O-D pairs, alternative paths between signals, and SUMO loading. The
 pilot has no retained turn restriction, and complete edge geometries extend
 beyond the selection rectangle.
 
-Phase 7 adds live congestion classification, bounded adaptive timing at one
-signal, reversible lane-speed obstructions, and route recommendations. The
-congestion thresholds are documented in `simulation-setup.md`; unoccupied
-edges have no inferred level. The adaptive controller uses measured queue
-counts at the start of each green phase and leaves clearance phases unchanged.
-Routes honor passenger access and are recommendations, not actual vehicle
-rerouting. Emergency/VIP priority, fixed-versus-adaptive experiment comparison,
-prediction, computer vision, database persistence, and operational
-authentication remain future work. The map still covers only this pilot and
-uses OSM imagery for context; where WebGL cannot initialize, the UI renders the
-same network and telemetry in a WGS84 vector fallback.
+The current runtime adds live congestion classification, bounded adaptive
+timing at one signal, reversible lane-speed obstructions, connected route
+recommendations, an ambulance-priority simulation workflow, and a
+fixed-versus-adaptive experiment. The congestion thresholds are documented in
+`simulation-setup.md`; unoccupied edges have no inferred level. The adaptive
+controller uses measured queue counts at the start of each green phase and
+leaves clearance phases unchanged. Routes honor passenger access and are
+recommendations, not actual vehicle rerouting. The comparison reports measured
+SUMO output but requires repeated trials before any general performance claim.
+VIP priority, prediction, computer vision, database persistence, and
+operational authentication remain future work. The map still covers only this
+pilot and uses OSM imagery for context; where WebGL cannot initialize, the UI
+renders the same network and telemetry in a WGS84 vector fallback.
