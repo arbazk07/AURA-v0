@@ -65,3 +65,4 @@ data/osm/extracts/
 data/generated/islamabad/
 data/generated/islamabad_pilot_experiment/
 data/generated/islamabad_pilot_comparisons/
+*.osm.pbf

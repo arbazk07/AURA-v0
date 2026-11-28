@@ -27,6 +27,9 @@ The original project concept and hackathon rulebook are included in the reposito
 
 ### Implemented in the current codebase
 
+- A polished eight-area control-room interface: City Overview, 3D City Explorer, Traveller Routes, Traffic Control, Intersection Lab, Scenario Studio, Alerts & Incidents, and Analytics.
+- Hybrid/Live/Demo data-mode selector, resettable demo state, per-panel source badges and explicit prototype messaging.
+
 - React 19, TypeScript, Vite 8, CesiumJS, and Lucide React frontend.
 - FastAPI backend with Pydantic request/response schemas and a WebSocket simulation stream.
 - SUMO/TraCI simulation integration and a checked-in synthetic grid scenario.
