@@ -1,405 +1,242 @@
-# AURA
+# AURA — AI Urban Response & Adaptation
 
-**AI Urban Response & Adaptation**  
 **Predict. Navigate. Simulate. Optimize.**
 
-AURA is an AI-powered urban traffic intelligence platform, initially focused on
-Islamabad, Pakistan. Its current prototype combines a geographic pilot view,
-SUMO traffic monitoring, live congestion classification, a bounded adaptive
-signal experiment, reversible simulated road obstructions, and calculated
-route recommendations. Prediction, emergency/VIP priority, and field signal
-control are not implemented.
+AURA is an urban-traffic intelligence and traffic-management prototype focused on a selected Peshawar Morr corridor in Islamabad, Pakistan. The current implementation combines a React/TypeScript control-room dashboard, a FastAPI API, a SUMO/TraCI traffic simulation, an OSM-derived pilot road network, congestion and incident analysis, route recommendations, a limited adaptive-signal experiment, an ambulance-priority simulation workflow, and a fixed-time-versus-adaptive comparison endpoint.
 
-The project is being developed incrementally. Phases 1–5 provide backend
-contracts, a SUMO/TraCI foundation, an OSM-to-SUMO pipeline, synthetic pilot
-demand, and FastAPI control of both the synthetic grid and the Islamabad
-Peshawar Morr pilot. Pilot traffic demand and signal timings are synthetic
-experiments, not real-world observations. Phase 6 adds a Cesium-based pilot
-digital twin connected to the simulation API; it does not display observed
-traffic or control roadside equipment.
+> **Important scope statement:** AURA currently operates on a selected simulation network with synthetic passenger-car demand. It is not connected to Islamabad traffic cameras, government traffic feeds, real roadside controllers, or a live city-wide traffic-control system. Any future UI-only feature preview must be visibly marked as **Demo / Simulated** until its real backend integration has been completed and verified.
 
-## Architecture
+## Start here
+
+- [Agent start instructions](AGENT_START_HERE.md)
+- [Current-state audit](docs/CURRENT_STATE_AUDIT.md)
+- [Complete implementation plan](docs/IMPLEMENTATION_PLAN.md)
+- [Coding-agent execution brief](docs/AGENT_EXECUTION_PROMPT.md)
+- [Demo-mode and truthful-UI policy](docs/DEMO_MODE_POLICY.md)
+- [Setup and troubleshooting](docs/SETUP_AND_TROUBLESHOOTING.md)
+- [Architecture](docs/architecture.md)
+- [SUMO setup](docs/simulation-setup.md)
+- [OSM-to-SUMO pipeline](docs/osm-to-sumo.md)
+
+The original project concept and hackathon rulebook are included in the repository root:
+
+- `AURA #U2014 AI Urban Response & Adaptation.pdf`
+- `CYE hackathon rulebook.pdf`
+
+## Current product status
+
+### Implemented in the current codebase
+
+- React 19, TypeScript, Vite 8, CesiumJS, and Lucide React frontend.
+- FastAPI backend with Pydantic request/response schemas and a WebSocket simulation stream.
+- SUMO/TraCI simulation integration and a checked-in synthetic grid scenario.
+- A generated OSM-derived Peshawar Morr pilot network. The supplied network metadata describes 2,066 directed passenger-road edges, 897 junctions, and nine SUMO signal nodes, with eight signals inside the selected pilot boundary.
+- Synthetic `low`, `medium`, and `high` passenger-demand generation code.
+- Simulation telemetry for vehicles, traffic lights, and metrics.
+- Congestion classification from SUMO observations.
+- A simulation-only speed restriction for an incident/obstruction test. This is not a full road closure or lane-blocking model.
+- Route recommendations over the pilot road graph using simulation speeds where available. Routes are recommendations; the current workflow does not automatically reroute a traveller's active journey.
+- Bounded adaptive timing at one supported signal (`210591146`). The current controller does not represent network-wide signal coordination or field control.
+- An ambulance-priority request/authorize/activate/cancel workflow in simulation. The reviewer identity is not verified by a real authentication system.
+- A fixed-time-versus-adaptive comparison endpoint and UI panel. Its experimental scope is limited and requires repeated runs before making performance claims.
+- A Cesium map with a vector fallback for environments where the 3D viewer cannot initialize.
+
+### Not implemented as real backend capabilities
+
+- Live CCTV or traffic-camera ingestion.
+- YOLO/OpenCV vehicle detection and tracking.
+- A trained or validated traffic-prediction model.
+- Full Islamabad road-network simulation.
+- City-wide or multi-intersection adaptive signal coordination.
+- Physical traffic-controller integration.
+- Real emergency-service or VIP/convoy authorization and coordination.
+- Verified user accounts, role-based authorization, or database persistence.
+- Full route planning from arbitrary addresses with live geocoding and automatic journey rerouting.
+- 3D building/terrain coverage for the full city.
+
+The complete product vision includes eight user-facing areas: City Dashboard, 3D City Explorer, Traveller Navigation, Traffic Control Room, Intersection Simulation, Scenario Comparison, Alerts & Incidents, and Analytics. The current frontend is a single operations dashboard with sections and panels, not eight complete independent screens. The implementation plan describes how to build the eight-screen product without misrepresenting mock previews as live services.
+
+## Repository structure
 
 ```text
-frontend/          React, TypeScript, Vite, CesiumJS, Lucide React
-backend/           FastAPI, Pydantic, SQLAlchemy, PostgreSQL, WebSockets
-simulation/        SUMO and TraCI integration; all control remains simulation-only
-scripts/osm/       OSM access policy, preprocessing, SUMO type map, and validation
-data/osm/          Preserved source extracts and provenance
-routing/           NetworkX-based route optimization
-ai/                Traffic prediction and rule-based signal policy
-computer_vision/   YOLO/OpenCV detection and object tracking
-data/              Geographic and scenario inputs, with provenance
-tests/             Shared contract, API, algorithm, and integration tests
-docs/              Architecture, setup, and operational documentation
+AURA/
+├── backend/                 FastAPI application, schemas, dependency metadata
+├── frontend/                React, TypeScript, Vite, CesiumJS dashboard
+├── simulation/              SUMO/TraCI runtime, telemetry, traffic logic
+│   ├── scenarios/synthetic/ Checked-in small synthetic grid
+│   └── scenarios/islamabad_pilot/ Demand experiment and comparison code
+├── routing/                 Traffic-aware route recommendation logic
+├── scripts/osm/             OSM filtering, network build and validation pipeline
+├── data/generated/pilot_a/  Supplied pilot SUMO network and validation reports
+├── tests/                   API, schemas, intelligence and integration tests
+├── simulation/tests/        Simulation tests
+├── scripts/osm/tests/       OSM pipeline tests
+└── docs/                    Architecture, setup, audit and implementation plan
 ```
 
-See [docs/architecture.md](docs/architecture.md) for component boundaries,
-data flows, coordinate conventions, and safety requirements. For the SUMO
-runtime and OSM-to-SUMO pipeline, see
-[docs/simulation-setup.md](docs/simulation-setup.md) and
-[docs/osm-to-sumo.md](docs/osm-to-sumo.md).
+The archive does **not** contain the original `data/osm/extracts/` source extracts. The prebuilt pilot network under `data/generated/pilot_a/` is included, so the pilot demand experiment can be generated from that network without rebuilding the network from the original PBF input. Rebuilding the OSM-to-SUMO network from source requires obtaining the source extract separately and documenting its source/date/licence.
 
-## Technology stack
+## Runtime requirements
 
-- **Frontend:** React, TypeScript, Vite, CesiumJS, and Lucide React. Tailwind
-  CSS and Recharts remain future options and are not currently used.
-- **Backend:** Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, WebSockets.
-- **Simulation:** SUMO and TraCI.
-- **Routing and AI:** NetworkX, NumPy, Pandas, and initially rule-based signal
-  policies.
-- **Computer vision:** YOLO, OpenCV, and object tracking.
+| Tool | Required version / configuration | Why |
+|---|---|---|
+| Python | 3.11 or newer; Python 3.11/3.12 are the conservative targets | Backend, simulation and experiment tooling |
+| Node.js | 22.17.0 or newer | The locked Cesium package declares Node `>=22.17.0`; Vite 8 itself requires `^20.19.0 || >=22.12.0` |
+| npm | npm bundled with a compatible Node release | Install exactly from `frontend/package-lock.json` |
+| SUMO | 1.18.0 through the declared `eclipse-sumo` extra | Binary, `randomTrips.py`, TraCI and SUMO tools |
+| Internet | Needed for dependency installation and external map tiles | The core pilot network is checked in; the map basemap is externally served |
 
-The architecture is developed phase by phase. Dependencies are added when
-their features are implemented; the current frontend uses the listed Cesium
-map and Lucide icon components.
+Do not casually upgrade SUMO or the frontend toolchain during a visual-polish pass. Change one dependency group at a time, update the relevant lock/metadata, and rerun the complete checks.
 
-## Development conventions
+## Recommended clean setup
 
-- Work one approved phase at a time; inspect existing code before making changes.
-- Keep frontend, API, simulation, routing, AI, and vision responsibilities
-  modular, and communicate through documented contracts.
-- Validate API inputs and outputs with explicit Pydantic schemas. Use
-  timezone-aware timestamps and WGS 84 longitude/latitude coordinates in API
-  payloads.
-- Identify every observation's source and provenance. Distinguish simulated
-  values from camera or external observations; never label fabricated data as
-  real.
-- Keep all traffic-control actions inside simulation. A VIP or emergency
-  priority request must be authorized before it can activate priority.
-- Require signal transitions to pass through safe clearance states. Do not
-  represent conflicting movements as green simultaneously.
-- Keep credentials out of source control and frontend bundles. Use local
-  environment files based on safe `.env.example` files.
-- Add focused tests for important schema, safety, algorithm, and API behavior.
-- Document component setup and run commands as components become runnable.
+The repository includes convenience setup scripts. They create a local Python virtual environment, install the declared backend extras, generate the three pilot-demand profiles, install the locked frontend dependencies, lint/build the frontend, and run the backend/simulation tests.
 
-## Phase 1: foundation and contracts
+### Windows PowerShell
 
-The backend exposes `GET /api/health` and defines shared Pydantic contracts in
-`backend/app/schemas/`.
+From the repository root:
 
-## Phase 2: geographic and SUMO simulation foundation
-
-The backend exposes simulation status, start, step, stop, vehicle, and
-traffic-light endpoints. SUMO integration and telemetry live in `simulation/`,
-outside FastAPI route handlers. The checked-in test network is a synthetic
-local-coordinate grid with one generated signalized junction. The Islamabad
-pilot is a separate OSM-derived scenario described below and is selected
-explicitly; the synthetic grid remains the default.
-
-## Phase 3: OSM-to-SUMO pipeline
-
-The existing source PBFs in `data/osm/` are preserved. The pipeline uses
-`data/osm/extracts/islamabad-initial.osm.pbf` by default, applies the
-configurable road and passenger-access policy in `scripts/osm/`, then writes
-filtered passenger and bus-only extracts, a SUMO network and configuration,
-and a generation report to `data/generated/islamabad/`. Generated files are
-ignored by Git. No additional OSM download was performed.
-
-The first candidate network was built from the full supplied extract and
-remains unchanged. A separate Stage 1 pilot build in `data/generated/pilot_a/`
-uses the provisionally approved WGS84 bounds
-73.036,33.675,73.058,33.695 (west,south,east,north). Both networks use WGS 84 /
-UTM zone 43N metadata.
-The validated build contains 61,924 non-internal edges, 25,761 junctions and
-111 traffic-light junctions. Its graph has 61 weakly connected components;
-the largest has 61,520 edges. All 1,823 selected one-way ways were represented
-and their SUMO direction IDs matched the OSM direction. Three geographically
-separated passenger routes were found, the network loaded in SUMO, the
-passenger-access checks passed, and the retained `no_u_turn` relation was
-verified as a forbidden turn. The generated network remains a local build
-artifact and is not evidence of citywide coverage or observed traffic.
-
-The pilot contains 2,066 directed road edges and 897 junctions; nine SUMO
-traffic-light nodes are present, eight inside the selected boundary. Its
-bounded network has eight weakly connected components: a 2,040-edge main
-component and seven small boundary fragments (26 edges total). Those fragments
-connect to the main component in the full candidate network, but are isolated
-within this pilot crop. The pilot has 520 passenger-road OSM ways, 34
-bus-only ways and 61 excluded ways. All 124 selected one-way ways were mapped
-with matching direction; no turn-restriction relation was retained in this
-area, so turn-restriction behavior was not exercised. OSM way-name matching
-found 23 Agha Shahi (9th Avenue) ways and six Srinagar Highway ways in the
-network; no IJP Road-named way was selected in this crop. See
-[docs/osm-to-sumo.md](docs/osm-to-sumo.md) for route checks, signal locations,
-geometry warnings and boundary details.
-
-Regenerate the unchanged full candidate in the project virtual environment
-(requires the `osmium` command-line tool):
-
-```bash
-.venv/bin/python -m pip install -e "./backend[osm,sumo,test]"
-export SUMO_HOME="$(
-  .venv/bin/python -c 'import sumo; print(sumo.SUMO_HOME)'
-)"
-.venv/bin/python scripts/osm/build_islamabad.py --overwrite
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\dev\setup_windows.ps1
 ```
 
-Regenerate the pilot separately; `--overwrite` only replaces files in the
-specified pilot output directory:
+### macOS / Linux
+
+From the repository root:
 
 ```bash
-.venv/bin/python scripts/osm/build_islamabad.py \
-  --input data/osm/extracts/islamabad-initial.osm.pbf \
-  --bbox 73.036,33.675,73.058,33.695 \
-  --output-dir data/generated/pilot_a \
-  --validation-report \
-  --overwrite
+chmod +x scripts/dev/setup_unix.sh
+./scripts/dev/setup_unix.sh
 ```
 
-The pilot boundary selects intersecting road edges; SUMO retains complete
-edge geometry, so some geometry extends beyond the rectangle. The output is a
-network-selection crop, not a geometrically clipped polygon or a
-traffic-demand scenario. See [docs/osm-to-sumo.md](docs/osm-to-sumo.md) for
-the exact bounds, validation results, limitations, and inspection commands.
+The scripts require Node.js 22.17+ and access to the package registries. SUMO is installed into the Python virtual environment from the pinned optional dependency. The setup script exports `SUMO_HOME` and adds the SUMO `bin` directory to `PATH` for the current setup process.
 
-## Phase 4: synthetic pilot traffic experiment
+If you prefer manual setup, see [docs/SETUP_AND_TROUBLESHOOTING.md](docs/SETUP_AND_TROUBLESHOOTING.md).
 
-The separate `simulation/scenarios/islamabad_pilot/` experiment generates
-seeded low-, medium-, and high-demand passenger-car routes and runs them on a
-derived copy of the pilot network. The original pilot network/configuration
-and the synthetic API scenario remain unchanged. SUMO's imported fixed-time
-programs are retained when their movement groups are conflict-free; six
-programs with simultaneous foe-conflict green indications (including
-permissive `g` states) are replaced only in the experiment copy with assumed
-30-second green, 3-second yellow, and 1-second all-red phases. These timings
-are not calibrated to real Islamabad signals.
+## Run the application
 
-The demand is wholly synthetic: passenger cars only, random fringe-to-fringe
-routes, and a 15-minute departure window followed by a 15-minute simulation
-drain period. Exact vehicle counts and measured results are written to JSON
-under the ignored `data/generated/islamabad_pilot_experiment/` directory.
-The API can run each of those demand levels using isolated runtime
-configurations; it does not overwrite the experiment's SUMO outputs. This
-demand does not model observed traffic. See
-[docs/simulation-setup.md](docs/simulation-setup.md) for setup, commands,
-metric definitions, signal inventory, and limitations.
+Open two terminals from the repository root.
 
-## Phase 5: FastAPI simulation integration
+**Terminal 1 — backend:**
 
-The existing API manager can select the synthetic grid or the generated
-Islamabad pilot with `low`, `medium`, or `high` synthetic demand. It exposes
-scenario discovery, status, stepping, stopping, live vehicle and signal
-telemetry, and live metrics. Pilot positions are converted to WGS84 using the
-network's projection and offset metadata; local synthetic-grid positions stay
-in SUMO coordinates and are not represented as geographic values. The
-WebSocket stream advances one simulation step per message. The API does not
-implement database persistence, authorization, or pause/resume endpoints.
-Phase 7 adds limited simulation-only traffic intelligence as described below.
+Windows:
 
-## Phase 6: Islamabad digital twin and control room
-
-The React frontend in `frontend/` connects to the FastAPI simulation API.
-Cesium displays the generated pilot network as GeoJSON in WGS84, with
-OpenStreetMap tiles for geographic context. Road geometry is fetched once from
-`GET /api/simulation/network`; SUMO vehicle positions and traffic-light states
-are read from the existing telemetry contracts and streamed over the
-simulation WebSocket. The UI can start or stop the `islamabad_pilot` scenario
-with low, medium, or high synthetic passenger-car demand, and reports live
-counts, speed, waiting time, signal state, and simulation time.
-
-This is a simulation-only prototype. The map shows a pilot crop, the demand is
-synthetic, map imagery requires network access, and no camera observations,
-database persistence, or roadside controller is connected. Cesium requires
-WebGL; browsers where its 3D context cannot
-initialize display the same real SUMO geometry and live positions in an
-interactive vector fallback.
-
-## Phase 7: simulation traffic intelligence
-
-The pilot simulation can classify congestion from occupied SUMO edges, adjust
-the current green duration at topology-checked signal `210591146`, apply and
-clear a simulation-only 1 m/s speed restriction on a selected edge, and
-calculate passenger-accessible route recommendations using live speeds where
-available. Adaptive timing is bounded to 10–50 seconds (30 seconds when no
-queue is measured); the controller does not rewrite yellow or all-red phases.
-Congestion omits unoccupied edges. An obstruction is a speed restriction, not a
-road closure, and clearing restores each lane's prior speed.
-
-Route alternatives are recommendations only: AURA does not reroute vehicles.
-Only signal `210591146` is adaptively controlled; its conflict-free phase
-program and timing assumptions are simulation topology checks, not physical
-safety validation. Emergency/VIP priority and fixed-versus-adaptive experiment
-comparison remain unimplemented. All telemetry and interventions are
-simulation data and do not control Islamabad's real roads or signals.
-
-Run the API from the repository root in one terminal:
-
-```bash
-.venv/bin/python -m uvicorn backend.app.main:app --reload \
-  --host 127.0.0.1 --port 8000
+```powershell
+.\.venv\Scripts\Activate.ps1
+$env:SUMO_HOME = (& python -c "import sumo; print(sumo.SUMO_HOME)").Trim()
+$env:Path = "$env:SUMO_HOME\bin;$env:Path"
+python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-In another terminal, install the locked frontend dependencies if needed and
-start Vite:
+macOS / Linux:
 
 ```bash
-npm --prefix frontend ci
+source .venv/bin/activate
+export SUMO_HOME="$(python -c 'import sumo; print(sumo.SUMO_HOME)')"
+export PATH="$SUMO_HOME/bin:$PATH"
+python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Verify the backend at <http://127.0.0.1:8000/api/health>.
+
+**Terminal 2 — frontend:**
+
+```bash
 npm --prefix frontend run dev -- --host 127.0.0.1
 ```
 
-Open `http://127.0.0.1:5173`. Select a demand profile and choose **Start
-simulation**. Use **Stop active run** to end it. Vite proxies `/api` HTTP and
-WebSocket traffic to the backend at `127.0.0.1:8000`.
+Open <http://127.0.0.1:5173>. Vite proxies `/api` HTTP requests and WebSocket traffic to the backend at `127.0.0.1:8000`.
 
-The simulation endpoint set includes:
+## Generate the Islamabad pilot demand
+
+The generated demand files are intentionally not checked in by default. The API only advertises the Islamabad pilot demand levels once their generated SUMO configuration files and route inputs exist.
+
+After installing SUMO and setting `SUMO_HOME`, run:
+
+```bash
+python -m simulation.scenarios.islamabad_pilot.experiment --scenario all
+```
+
+This creates the low, medium and high synthetic demand outputs below:
 
 ```text
-GET  /api/simulation/scenarios
-GET  /api/simulation/status
-GET  /api/simulation/network
-POST /api/simulation/start
-POST /api/simulation/stop
-GET  /api/simulation/vehicles
-GET  /api/simulation/traffic-lights
-GET  /api/simulation/metrics
-GET  /api/simulation/intelligence
-POST /api/simulation/intelligence/control-mode
-POST /api/simulation/intelligence/incidents
-DELETE /api/simulation/intelligence/incidents/{edge_id}
-POST /api/simulation/intelligence/routes
-WS   /api/simulation/ws?interval_seconds=1
+data/generated/islamabad_pilot_experiment/
+├── islamabad-passenger-fixed.net.xml
+├── signal-inventory.json
+├── low/
+├── medium/
+└── high/
 ```
 
-For example, the same pilot start request can be sent directly to FastAPI:
+The command also runs the three configured SUMO experiments and writes their `results.json` files. If you only need to prepare one profile, replace `all` with `low`, `medium`, or `high`. The code reads its settings from `simulation/scenarios/islamabad_pilot/demand.toml`.
+
+## API overview
+
+Base URL: `http://127.0.0.1:8000`
+
+- `GET /api/health`
+- `GET /api/simulation/scenarios`
+- `GET /api/simulation/network`
+- `GET /api/simulation/status`
+- `POST /api/simulation/start`
+- `POST /api/simulation/step`
+- `POST /api/simulation/stop`
+- `GET /api/simulation/vehicles`
+- `GET /api/simulation/traffic-lights`
+- `GET /api/simulation/metrics`
+- `GET /api/simulation/intelligence`
+- `POST /api/simulation/intelligence/control-mode`
+- `POST /api/simulation/intelligence/incidents`
+- `DELETE /api/simulation/intelligence/incidents/{edge_id}`
+- `POST /api/simulation/intelligence/routes`
+- `POST /api/simulation/intelligence/priority-requests`
+- `POST /api/simulation/intelligence/priority-requests/{request_id}/authorize`
+- `POST /api/simulation/intelligence/priority-requests/{request_id}/activate`
+- `DELETE /api/simulation/intelligence/priority-requests/{request_id}`
+- `POST /api/simulation/comparison`
+- `WS /api/simulation/ws?interval_seconds=1`
+
+See the source schemas in `backend/app/schemas/` and route implementation in `backend/app/routers/simulation.py` for the exact payload contracts.
+
+## Validation commands
+
+Run from the repository root after setup and demand generation:
 
 ```bash
-curl --fail -X POST http://127.0.0.1:8000/api/simulation/start \
-  -H 'Content-Type: application/json' \
-  -d '{"scenario":"islamabad_pilot","demand_level":"medium","use_gui":false}'
-curl --fail -X POST http://127.0.0.1:8000/api/simulation/stop
-```
+# Backend, simulation and OSM pipeline tests
+python -m pytest -c backend/pyproject.toml -q
 
-The frontend opens the WebSocket at the same origin and uses it as the sole
-step-advancing live stream; it does not run a competing polling or `/step`
-loop. Its same-origin socket URL is
-`ws://127.0.0.1:5173/api/simulation/ws?interval_seconds=1` in development
-(FastAPI directly serves `ws://127.0.0.1:8000/api/simulation/ws?interval_seconds=1`).
-The network endpoint returns the static GeoJSON road geometry and pilot
-boundary. Its road names are joined from OSM way identifiers when the local
-PBF and optional PyOsmium dependency are available. The basemap is contextual
-OSM imagery and is attributed in the map. Vehicles without geographic
-coordinates are omitted rather than positioned artificially.
-
-Build and lint the frontend with:
-
-```bash
-npm --prefix frontend run build
+# Frontend static checks and production bundle
 npm --prefix frontend run lint
+npm --prefix frontend run build
 ```
 
-Run backend and simulation tests with:
+The acceptance target for the agent is a clean full test run and a clean frontend lint/build. Tests that require unavailable system tooling must be clearly reported as skipped with the reason; do not report a partial test run as a complete pass.
 
-```bash
-.venv/bin/python -m pytest -c backend/pyproject.toml
-```
+## External libraries, data and attribution
 
-Run the API from the repository root (SUMO and its bundled TraCI tools must be
-installed and discoverable):
+The current source uses and should disclose at least the following:
 
-```bash
-. .venv/bin/activate
-python -m uvicorn backend.app.main:app --reload
-```
+- **Frontend:** React, React DOM, TypeScript, Vite, CesiumJS, Lucide React, and the Vite Cesium static-asset copy plugin.
+- **Backend:** FastAPI, Pydantic, Uvicorn, and PyProj.
+- **Simulation:** Eclipse SUMO 1.18.0 and its TraCI/SUMO toolchain.
+- **Geospatial processing:** PyOsmium (`osmium`) for OSM PBF processing and the OSM-to-SUMO scripts.
+- **Routing/metrics:** the project's Python graph/routing and simulation code.
+- **Map data/imagery:** OpenStreetMap-derived pilot-network data and OpenStreetMap map imagery. Retain visible attribution and comply with the relevant data/tile usage terms.
 
-In another terminal, discover scenarios and start the medium-demand pilot:
+The current runtime does not call a live government traffic API, CCTV provider, Google Maps API, or external AI inference API. If the agent adds any external service, model, SDK, tile provider, video sample, or dataset, update this section and record source, licence/terms, token requirements, and whether data leaves the user's machine.
 
-```bash
-curl --fail http://127.0.0.1:8000/api/simulation/scenarios
-curl --fail -X POST http://127.0.0.1:8000/api/simulation/start \
-  -H 'Content-Type: application/json' \
-  -d '{"scenario":"islamabad_pilot","demand_level":"medium","use_gui":false}'
-curl --fail -X POST http://127.0.0.1:8000/api/simulation/step \
-  -H 'Content-Type: application/json' -d '{"steps":1}'
-curl --fail http://127.0.0.1:8000/api/simulation/vehicles
-curl --fail http://127.0.0.1:8000/api/simulation/traffic-lights
-curl --fail http://127.0.0.1:8000/api/simulation/metrics
-curl --fail -X POST http://127.0.0.1:8000/api/simulation/stop
-```
+## Safety, provenance and demo presentation
 
-The same start endpoint accepts `scenario: "synthetic"` (the default, with no
-demand level) or `scenario: "islamabad_pilot"` with an explicit demand level.
-The WebSocket endpoint is `ws://127.0.0.1:8000/api/simulation/ws`; it streams
-`simulation_update` messages containing simulation time, vehicles,
-traffic-light states, and metrics while advancing the simulation. See
-[docs/simulation-setup.md](docs/simulation-setup.md) for the full endpoint
-contract, example message fields, metric semantics, and known limitations.
+- Keep all traffic signal and priority actions inside SUMO or a clearly labeled frontend demo state. Do not connect the prototype to physical roadside signal hardware.
+- Label synthetic simulation data as **Simulation** and fixture/mock values as **Demo data**.
+- Do not claim that an uploaded file was processed by YOLO unless a real CV pipeline actually ran and returned detections.
+- Do not claim that an AI model predicts future traffic unless a model or documented prediction method actually produced the result.
+- Do not display fabricated comparison results as measured SUMO outcomes.
+- The ambulance workflow's reviewer-name field is not identity verification or real emergency-service authorization.
+- Preserve OpenStreetMap attribution wherever its data or imagery is displayed.
 
-### Geographic scope and roadmap
+## Hackathon submission reminder
 
-The long-term target is the **main urban Islamabad road network**, not the
-entire Islamabad Capital Territory. Intended coverage includes developed and
-usable roads serving northern sectors E-12, E-11, E-10, E-9 and E-8; western
-sectors I-12, I-11, I-10, I-9 and I-8; the main F-, G- and H-series sectors;
-relevant E- and I-series connections; and the major roads linking these areas.
-The scope also includes Srinagar Highway (formerly Kashmir Highway), 7th,
-8th and 9th Avenues, IJP Road, Margalla Road, Islamabad Expressway,
-Constitution Avenue, Blue Area and their surrounding major connecting roads,
-Faizabad Interchange, and important connections between Islamabad and
-Rawalpindi. Coverage is limited to existing and usable road infrastructure;
-it does not assume every planned sector or road is developed. Distant rural
-and agricultural areas, protected zones and unrelated peripheral settlements
-are outside the initial target.
-
-The implementation roadmap is:
-
-1. **Stage 1 — Peshawar Morr pilot:** a first real geographic SUMO network
-   around connected portions of Srinagar Highway, 9th Avenue, IJP Road and
-   nearby roads. The network and synthetic demand experiment exist and can be
-   selected through the API; observed-demand calibration remains future work.
-   Phase 7 adaptive timing is limited to one topology-checked signal.
-2. **Stage 2 — Northern and western expansion:** developed roads around E-12
-   and I-12, Srinagar Highway and IJP Road connections, and relevant nearby
-   sector roads.
-3. **Stage 3 — Central Islamabad:** main E-, F-, G-, H- and I-series sector
-   roads, 7th, 8th and 9th Avenue connections, Margalla Road, and important
-   junctions and connectors.
-4. **Stage 4 — Eastern and southern expansion:** Constitution Avenue, Blue
-   Area connections, Faizabad Interchange and relevant Islamabad Expressway
-   corridors.
-5. **Stage 5 — Citywide network integration:** connect the developed areas.
-   The current prototype's routing, congestion, adaptive signal and obstruction
-   features apply only to the limited pilot simulation; emergency/VIP priority
-   remains future work.
-
-The geographic 3D digital twin currently displays the Stage 1 Peshawar Morr
-pilot, not the full main urban Islamabad scope. The SUMO simulation is a
-separate, more detailed layer that will expand stage by stage; a road shown as
-context on the map does not mean that it is represented in the SUMO network.
-The pilot uses a local OSM-derived network and synthetic demand only; it has no
-real-world traffic observations and does not represent all of Islamabad.
-Future-stage bounds remain undecided. No additional OSM download has been made.
-
-### Setup
-
-Python 3.11 or newer and SUMO are required. From the repository root:
-
-```bash
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -e "./backend[osm,test,sumo]"
-```
-
-See [docs/simulation-setup.md](docs/simulation-setup.md) for SUMO installation,
-verification, and test instructions.
-
-### Run the API
-
-```bash
-python -m uvicorn backend.app.main:app --reload
-```
-
-Check `http://127.0.0.1:8000/api/health`. To run the synthetic simulation,
-call the simulation API endpoints as described in
-[docs/simulation-setup.md](docs/simulation-setup.md).
-
-Run all backend and simulation tests from the repository root:
-
-```bash
-python -m pytest -c backend/pyproject.toml
-```
-
-`backend/.env.example` contains no credentials. PostgreSQL and frontend
-integration are not required yet. OSM network generation uses the supplied
-extracts and does not download data.
+The supplied CYE rulebook states that submission requires a public GitHub/GitLab repository with complete source and a clear README, a working live deployment link for web/cloud projects, a recorded demo video of no more than two minutes, and a pitch deck. The Grand Finale pitch is limited to five minutes followed by two minutes of Q&A. The rulebook also requires disclosure of external APIs and libraries and states that major feature development freezes after the submission deadline; only minor environment/configuration fixes are allowed before judging. Check the supplied rulebook PDF for any official updates from organizers.

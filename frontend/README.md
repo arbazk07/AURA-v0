@@ -1,75 +1,40 @@
-# React + TypeScript + Vite
+# AURA Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This is the React + TypeScript + Vite frontend for AURA, an urban traffic-intelligence and simulation prototype.
 
-Currently, two official plugins are available:
+## Requirements
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js 22.17.0 or newer (the locked Cesium package declares this minimum).
+- npm.
+- The AURA FastAPI backend running at `http://127.0.0.1:8000` for live simulation data.
 
-## React Compiler
+## Install and run
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+From the repository root:
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run dev -- --host 127.0.0.1
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Open <http://127.0.0.1:5173>. The Vite development server proxies `/api` requests and WebSocket connections to the backend on port 8000.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Checks
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm --prefix frontend run lint
+npm --prefix frontend run build
 ```
+
+## Current implementation
+
+The existing frontend is a single operations dashboard. It includes a Cesium-based pilot map with a vector fallback, SUMO vehicle and signal telemetry, simulation controls, congestion and incident panels, route recommendations, ambulance-priority workflow controls, and fixed-time-versus-adaptive comparison UI.
+
+The complete AURA concept describes eight product areas. Those are future UI expansion targets; do not describe them as completed screens until they are implemented. Any preview driven by local fixtures must have an explicit Demo / Simulated data indicator.
+
+## Notes
+
+- Frontend dependencies are locked in `package-lock.json`; use `npm ci` rather than modifying package versions ad hoc.
+- The Cesium assets are copied into the production bundle through `vite.config.ts`.
+- OSM map imagery requires network access and attribution.
+- The frontend does not currently contain an independent route/geocoding provider or a production backend URL configuration. Deployment work must add and document the correct API base URL and WebSocket URL handling.

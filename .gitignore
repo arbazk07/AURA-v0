@@ -44,6 +44,18 @@ sumo-output/
 .DS_Store
 .idea/
 
+# Private handoff and specification material
+AGENT_START_HERE.md
+docs/AGENT_EXECUTION_PROMPT.md
+docs/CURRENT_STATE_AUDIT.md
+docs/DEMO_MODE_POLICY.md
+docs/IMPLEMENTATION_PLAN.md
+docs/GIT_HANDOFF.md
+docs/BUILD_VERIFICATION_TEMPLATE.md
+*.pdf
+*.zip
+*.7z
+
 # Keep the frontend lockfile tracked.
 !frontend/package-lock.json
 
