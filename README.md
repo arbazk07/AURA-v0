@@ -250,3 +250,31 @@ available.
 AURA has no hosted deployment. Use the local startup steps above for a
 demonstration; hosting requires a SUMO-capable environment and one backend
 worker because simulation state is process-local.
+
+## Final implementation status
+
+AURA's local hackathon implementation is complete and ready to demonstrate
+from a fresh clone. The published milestone includes the eight-screen React
+interface, FastAPI/SUMO backend, reproducible Islamabad pilot profiles,
+WebSocket telemetry, routes, incidents, bounded adaptive-signal control,
+ambulance-priority workflow, measured fixed-versus-adaptive comparison, visual
+QA assets, a 10-slide pitch deck, an architecture diagram, and a timed
+presentation guide.
+
+Verified at commit `fe4d79f93c41d7eb17630e8b95983be7b493d0c9`:
+
+- Clean-clone Python and npm dependency installation.
+- Low, medium, and high pilot-demand generation.
+- 101 passing backend/simulation tests with one upstream dependency
+  deprecation warning.
+- Frontend lint and production build.
+- Desktop and 390 × 844 mobile browser verification of all eight areas.
+- API health and local backend startup.
+- No hosted deployment or recorded demo video.
+
+The remaining development scope is real CCTV/CV integration, validated traffic
+prediction, repeated seeded comparison trials, authenticated emergency roles,
+citywide and physical signal coordination, broader 3D buildings/terrain,
+bundle code splitting, and a SUMO-capable hosted deployment. These items are
+not present in the current implementation and must not be represented as live
+or production capabilities.
