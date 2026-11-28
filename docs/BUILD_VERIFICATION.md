@@ -24,11 +24,16 @@ environment was configured with `SUMO_HOME` and SUMO's `bin` directory on
   successfully from the checked-in network.
 
 The previously published public baseline was cloned into a separate temporary
-directory before the current QA fixes. Following the README there, dependency
-installation, demand generation, backend tests, frontend lint/build, API
-health, simulation start/stop, and WebSocket updates passed. A clean-clone run
-of this QA milestone must be completed after this milestone is published; the
-baseline result does not certify these later changes.
+directory before the current QA fixes. It passed dependency installation,
+demand generation, backend tests, frontend lint/build, API health, simulation
+start/stop, and WebSocket updates.
+
+The current public milestone was also cloned into a separate temporary
+directory at commit `325dd27`. In that clone, Python dependencies, npm
+dependencies, all low/medium/high demand profiles, `101` backend tests, frontend
+lint, and the production build passed. The setup scripts now bound native
+frontend build parallelism to two threads to improve reproducibility on
+memory-constrained Windows hosts.
 
 ## Browser and workflow verification
 

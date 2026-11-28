@@ -65,6 +65,7 @@ sumo --version | head -n 1
 
 npm --prefix frontend ci
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=8192}"
+export RAYON_NUM_THREADS="${RAYON_NUM_THREADS:-2}"
 python -m simulation.scenarios.islamabad_pilot.experiment --scenario all
 python -m pytest -c backend/pyproject.toml -q
 npm --prefix frontend run lint

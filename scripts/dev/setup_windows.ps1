@@ -60,6 +60,9 @@ if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
 if (-not $env:NODE_OPTIONS) {
     $env:NODE_OPTIONS = '--max-old-space-size=8192'
 }
+if (-not $env:RAYON_NUM_THREADS) {
+    $env:RAYON_NUM_THREADS = '2'
+}
 & $VenvPython -m simulation.scenarios.islamabad_pilot.experiment --scenario all
 if ($LASTEXITCODE -ne 0) { throw 'Pilot demand generation failed.' }
 & $VenvPython -m pytest -c backend/pyproject.toml -q
